@@ -1768,7 +1768,9 @@ static void osdElementMotorDiagnostics(osdElementParms_t *element)
 // Thin wrappers - all rendering logic in openfpv/openfpv_motor.c
 static void osdElementMotorOutput(osdElementParms_t *element)
 {
-    openfpvRenderMotorOutput(element->buff, element->item);
+    // Use vertical offset to allow multiple instances showing different motor pairs
+    // elemOffsetY: 0=motors 1-2, 1=motors 3-4, etc.
+    openfpvRenderMotorOutput(element->buff, element->elemOffsetY);
 }
 
 static void osdElementMotorHeadroom(osdElementParms_t *element)
