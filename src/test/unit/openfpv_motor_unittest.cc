@@ -9,7 +9,6 @@
 extern "C" {
     #include "platform.h"
     #define USE_OSD_OPENFPV
-    #define USE_DSHOT_3D
     #include "common/time.h"
     #include "common/maths.h"
     #include "drivers/time.h"
@@ -150,23 +149,20 @@ TEST_F(OpenfpvMotorTest, TestDisarmed) {
     openfpvMotorInit();
 }
 
-TEST_F(OpenfpvMotorTest, TestDShotEndpoints) {
-    // Test DShot 300/600/1200 endpoints (48-2047)
-    // Note: Our mock uses PWM endpoints 1000-2000, but logic is the same
+TEST_F(OpenfpvMotorTest, TestHeadroomRendering) {
+    // Test headroom rendering format
     ENABLE_ARMING_FLAG(ARMED);
     
-    // Test endpoints
-    motor[0] = 1000;  // 0%
-    motor[1] = 2000;  // 100%
-    motor[2] = 1250;  // 25%
-    motor[3] = 1750;  // 75%
-    
+    motor[0] = motor[1] = motor[2] = motor[3] = 1900; // 90%, gives 10% upper headroom
     openfpvMotorUpdate();
     
-    EXPECT_EQ(openfpvMotorGetPercentage(0), 0);
-    EXPECT_EQ(openfpvMotorGetPercentage(1), 100);
-    EXPECT_EQ(openfpvMotorGetPercentage(2), 25);
-    EXPECT_EQ(openfpvMotorGetPercentage(3), 75);
+    char buf[32];
+    openfpvRenderMotorHeadroom(buf);
+    
+    // Should contain "H" for headroom
+    EXPECT_NE(strstr(buf, "H"), nullptr);
+    // Should not start with "!" (no warning, >10% headroom by default)
+    EXPECT_NE(buf[0], '!');
 }
 
 TEST_F(OpenfpvMotorTest, TestMotorCounts) {

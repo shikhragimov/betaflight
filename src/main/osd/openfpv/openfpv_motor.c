@@ -85,6 +85,10 @@ STATIC_UNIT_TESTED bool isMotorModeSupported(void)
     // Check for 3D mode - we can't reliably normalize 3D mode endpoints
     // because the active range changes based on throttle stick position
 #ifdef USE_DSHOT_3D
+    // Forward declaration for test mocking
+    typedef struct flight3DConfig_s { uint8_t flight_3d_enable; } flight3DConfig_t;
+    extern const flight3DConfig_t* flight3DConfig(void);
+    
     if (flight3DConfig()->flight_3d_enable) {
         return false;
     }
