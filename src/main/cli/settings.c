@@ -81,6 +81,9 @@
 #if ENABLE_OSD_CUSTOM_TEXT
 #include "osd/osd_custom_text.h"
 #endif
+#ifdef USE_OSD_OPENFPV
+#include "osd/openfpv/openfpv_motor.h"
+#endif
 
 #include "pg/adc.h"
 #include "pg/alt_hold.h"
