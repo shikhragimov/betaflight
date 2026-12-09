@@ -543,7 +543,8 @@ openfpv_motor_unittest_SRC := \
 
 openfpv_motor_unittest_DEFINES := \
 		USE_OSD_OPENFPV= \
-		USE_OSD=
+		USE_OSD= \
+		USE_DSHOT_3D=
 
 link_quality_unittest_SRC := \
 		$(USER_DIR)/osd/osd.c \

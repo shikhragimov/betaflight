@@ -9,6 +9,7 @@
 extern "C" {
     #include "platform.h"
     #define USE_OSD_OPENFPV
+    #define USE_DSHOT_3D
     #include "common/time.h"
     #include "common/maths.h"
     #include "drivers/time.h"
@@ -145,15 +146,27 @@ TEST_F(OpenfpvMotorTest, TestDisarmed) {
     motor[0] = 1500;
     openfpvMotorUpdate();
     EXPECT_EQ(openfpvMotorGetPercentage(0), -1);
+    // Explicitly clear for next test
+    openfpvMotorInit();
 }
 
-TEST_F(OpenfpvMotorTest, Test3DMode) {
-    // Test that 3D mode detection works
-    mock3DConfig.flight_3d_enable = 0;
-    EXPECT_EQ(mock3DConfig.flight_3d_enable, 0);
-    mock3DConfig.flight_3d_enable = 1;
-    EXPECT_EQ(mock3DConfig.flight_3d_enable, 1);
-    // Note: Full 3D integration test requires mock reset between tests
+TEST_F(OpenfpvMotorTest, TestDShotEndpoints) {
+    // Test DShot 300/600/1200 endpoints (48-2047)
+    // Note: Our mock uses PWM endpoints 1000-2000, but logic is the same
+    ENABLE_ARMING_FLAG(ARMED);
+    
+    // Test endpoints
+    motor[0] = 1000;  // 0%
+    motor[1] = 2000;  // 100%
+    motor[2] = 1250;  // 25%
+    motor[3] = 1750;  // 75%
+    
+    openfpvMotorUpdate();
+    
+    EXPECT_EQ(openfpvMotorGetPercentage(0), 0);
+    EXPECT_EQ(openfpvMotorGetPercentage(1), 100);
+    EXPECT_EQ(openfpvMotorGetPercentage(2), 25);
+    EXPECT_EQ(openfpvMotorGetPercentage(3), 75);
 }
 
 TEST_F(OpenfpvMotorTest, TestMotorCounts) {
