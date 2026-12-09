@@ -1880,6 +1880,15 @@ const clivalue_t valueTable[] = {
 #ifdef USE_PITOT
     { "osd_airspeed",            VAR_UINT16  | MASTER_VALUE, .config.minmaxUnsigned = { 0, OSD_POSCFG_MAX }, PG_OSD_ELEMENT_CONFIG, offsetof(osdElementConfig_t, item_pos[OSD_AIRSPEED]) },
 #endif
+
+#ifdef USE_OSD_OPENFPV
+    { "osd_motor_output_pos",    VAR_UINT16  | MASTER_VALUE, .config.minmaxUnsigned = { 0, OSD_POSCFG_MAX }, PG_OSD_ELEMENT_CONFIG, offsetof(osdElementConfig_t, item_pos[OSD_MOTOR_OUTPUT]) },
+    { "osd_motor_headroom_pos",  VAR_UINT16  | MASTER_VALUE, .config.minmaxUnsigned = { 0, OSD_POSCFG_MAX }, PG_OSD_ELEMENT_CONFIG, offsetof(osdElementConfig_t, item_pos[OSD_MOTOR_HEADROOM]) },
+    { "openfpv_headroom_threshold", VAR_UINT8  | MASTER_VALUE, .config.minmaxUnsigned = { 0, 100 }, PG_OPENFPV_MOTOR_CONFIG, offsetof(openfpvMotorConfig_t, headroom_warning_threshold) },
+    { "openfpv_headroom_hysteresis", VAR_UINT8  | MASTER_VALUE, .config.minmaxUnsigned = { 0, 100 }, PG_OPENFPV_MOTOR_CONFIG, offsetof(openfpvMotorConfig_t, headroom_hysteresis) },
+    { "openfpv_headroom_dwell_ms", VAR_UINT8  | MASTER_VALUE, .config.minmaxUnsigned = { 0, 250 }, PG_OPENFPV_MOTOR_CONFIG, offsetof(openfpvMotorConfig_t, headroom_dwell_ms) },
+#endif // USE_OSD_OPENFPV
+
 #endif // end of #ifdef USE_OSD
 
 // PG_SYSTEM_CONFIG

@@ -1762,6 +1762,100 @@ static void osdElementMotorDiagnostics(osdElementParms_t *element)
     element->buff[i] = '\0';
 }
 
+#ifdef USE_OSD_OPENFPV
+#include "osd/openfpv/openfpv_motor.h"
+
+static void osdElementMotorOutput(osdElementParms_t *element)
+{
+    // Display per-motor output as percentages in compact format:
+    // M1 43 M2 57
+    // M3 62 M4 48
+    // Shows OFF when disarmed or in unsupported mode (3D, unknown endpoints)
+    
+    const uint8_t motorCount = getMotorCount();
+    
+    if (motorCount == 0 || motorCount > MAX_SUPPORTED_MOTORS) {
+        tfp_sprintf(element->buff, "----");
+        return;
+    }
+    
+    // Check if any motor has valid percentage
+    bool anyValid = false;
+    for (uint8_t i = 0; i < motorCount; i++) {
+        if (openfpvMotorGetPercentage(i) >= 0) {
+            anyValid = true;
+            break;
+        }
+    }
+    
+    if (!anyValid) {
+        tfp_sprintf(element->buff, "OFF");
+        return;
+    }
+    
+    // Format for quad: "M1 43 M2 57" on first line, "M3 62 M4 48" on second
+    // Adjust row based on element->drawElement (even/odd motor pairs)
+    char *ptr = element->buff;
+    
+    // Display 2 motors per line for quads
+    const uint8_t motorsPerLine = 2;
+    const uint8_t startMotor = (element->item % motorsPerLine) * motorsPerLine;
+    
+    for (uint8_t i = 0; i < motorsPerLine && (startMotor + i) < motorCount; i++) {
+        const uint8_t motorIdx = startMotor + i;
+        const int8_t percent = openfpvMotorGetPercentage(motorIdx);
+        
+        if (i > 0) {
+            *ptr++ = ' ';
+        }
+        
+        *ptr++ = 'M';
+        *ptr++ = '1' + motorIdx;
+        *ptr++ = ' ';
+        
+        if (percent >= 0) {
+            if (percent >= 100) {
+                *ptr++ = '1';
+                *ptr++ = '0';
+                *ptr++ = '0';
+            } else if (percent >= 10) {
+                *ptr++ = '0' + (percent / 10);
+                *ptr++ = '0' + (percent % 10);
+            } else {
+                *ptr++ = ' ';
+                *ptr++ = '0' + percent;
+            }
+        } else {
+            *ptr++ = '-';
+            *ptr++ = '-';
+        }
+    }
+    
+    *ptr = '\0';
+}
+
+static void osdElementMotorHeadroom(osdElementParms_t *element)
+{
+    // Display motor headroom as:
+    // "H 12 05" = upper 12%, lower 5%
+    // Shows warning indicator if below threshold
+    
+    uint8_t upperPercent = 0;
+    uint8_t lowerPercent = 0;
+    
+    if (!openfpvMotorGetHeadroom(&upperPercent, &lowerPercent)) {
+        tfp_sprintf(element->buff, "H --/--");
+        return;
+    }
+    
+    // Check if warning should be shown
+    const bool warning = openfpvMotorHeadroomWarning();
+    const char warnChar = warning ? '!' : ' ';
+    
+    tfp_sprintf(element->buff, "%cH%2u/%2u", warnChar, upperPercent, lowerPercent);
+}
+#endif // USE_OSD_OPENFPV
+
 static void osdElementNumericalHeading(osdElementParms_t *element)
 {
     const int heading = DECIDEGREES_TO_DEGREES(attitude.values.yaw);
@@ -2159,6 +2253,10 @@ static const uint8_t osdElementDisplayOrder[] = {
     OSD_LOG_STATUS,
 #endif
     OSD_MOTOR_DIAG,
+#ifdef USE_OSD_OPENFPV
+    OSD_MOTOR_OUTPUT,
+    OSD_MOTOR_HEADROOM,
+#endif
 #ifdef USE_ACC
     OSD_FLIP_ARROW,
 #endif
@@ -2390,6 +2488,10 @@ const osdElementDrawFn osdElementDrawFunction[OSD_ITEM_COUNT] = {
 #endif
 #ifdef USE_PITOT
     [OSD_AIRSPEED]                = osdElementAirspeed,
+#endif
+#ifdef USE_OSD_OPENFPV
+    [OSD_MOTOR_OUTPUT]            = osdElementMotorOutput,
+    [OSD_MOTOR_HEADROOM]          = osdElementMotorHeadroom,
 #endif
 };
 

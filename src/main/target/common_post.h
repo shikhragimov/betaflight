@@ -1000,6 +1000,12 @@ extern struct linker_symbol __fontdata_end;
 #define USE_OSD_NAV_MAP
 #endif
 
+// OpenFPV motor output and headroom OSD elements
+// Requires OSD support, enabled by default when OSD is available
+#if defined(USE_OSD) && !defined(USE_OSD_OPENFPV)
+#define USE_OSD_OPENFPV
+#endif
+
 #if defined(USE_POSITION_HOLD) && !(defined(USE_GPS) || defined(USE_OPTICALFLOW))
 #error "USE_POSITION_HOLD requires USE_GPS and/or USE_OPTICALFLOW to be defined"
 #endif
