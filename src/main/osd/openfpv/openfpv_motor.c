@@ -27,6 +27,8 @@
 
 #ifdef USE_OSD_OPENFPV
 
+#include "build/build_config.h"
+
 #include "common/maths.h"
 #include "common/printf.h"
 #include "common/time.h"
@@ -73,7 +75,7 @@ typedef struct {
 static openfpvWarningState_t warningState = { .warningActive = false };
 
 // Check if motor outputs are in a valid, supported mode
-static bool isMotorModeSupported(void)
+STATIC_UNIT_TESTED bool isMotorModeSupported(void)
 {
     // Don't show when disarmed
     if (!ARMING_FLAG(ARMED)) {
@@ -98,7 +100,7 @@ static bool isMotorModeSupported(void)
 
 // Calculate motor percentage from raw motor value
 // Returns -1 if invalid/disabled
-static int8_t calculateMotorPercentage(float motorValue, float outputLow, float outputHigh)
+STATIC_UNIT_TESTED int8_t calculateMotorPercentage(float motorValue, float outputLow, float outputHigh)
 {
     // Validate endpoints
     if (outputLow >= outputHigh || outputHigh <= 0.0f) {
@@ -135,8 +137,9 @@ void openfpvMotorUpdate(void)
     const float outputLow = getMotorOutputLow();
     const float outputHigh = getMotorOutputHigh();
 
-    // Validate endpoints
-    if (outputLow >= outputHigh || outputHigh <= 0.0f) {
+    // Validate endpoints - redundant check removed, done in calculateMotorPercentage
+    // but keep for defense-in-depth since this is read-only display code
+    if (outputLow >= outputHigh) {
         return;
     }
 
@@ -182,6 +185,13 @@ int8_t openfpvMotorGetPercentage(uint8_t motorIndex)
         return -1;
     }
 
+    // Check data staleness - warn if data is >1 second old (OSD should update at 10-20Hz)
+    const timeUs_t nowUs = micros();
+    const timeDelta_t ageUs = cmpTimeUs(nowUs, motorData.lastUpdateTimeUs);
+    if (ageUs > 1000000) {  // 1 second
+        return -1;  // Data is stale
+    }
+
     return motorData.motorPercent[motorIndex];
 }
 
@@ -208,9 +218,11 @@ bool openfpvMotorHeadroomWarning(void)
         return false;
     }
 
-    const uint8_t threshold = openfpvMotorConfig()->headroom_warning_threshold;
-    const uint8_t hysteresis = openfpvMotorConfig()->headroom_hysteresis;
-    const uint16_t dwellMs = openfpvMotorConfig()->headroom_dwell_ms;
+    // Cache config to avoid multiple PG lookups
+    const openfpvMotorConfig_t *config = openfpvMotorConfig();
+    const uint8_t threshold = config->headroom_warning_threshold;
+    const uint8_t hysteresis = config->headroom_hysteresis;
+    const uint16_t dwellMs = config->headroom_dwell_ms;
 
     // Check if we're below threshold (either upper or lower headroom)
     const bool currentlyBelowThreshold = 
@@ -226,16 +238,17 @@ bool openfpvMotorHeadroomWarning(void)
     }
 
     // Apply hysteresis: require threshold + hysteresis to clear warning
+    // Guard against uint8_t overflow: cap at 100% since headroom is percentage
     bool shouldWarn = currentlyBelowThreshold;
     if (warningState.warningActive && !currentlyBelowThreshold) {
-        // Only clear warning if we're above threshold + hysteresis
-        shouldWarn = (motorData.upperHeadroom < (threshold + hysteresis)) ||
-                     (motorData.lowerHeadroom < (threshold + hysteresis));
+        const uint16_t clearThreshold = MIN(threshold + hysteresis, 100);
+        shouldWarn = (motorData.upperHeadroom < clearThreshold) ||
+                     (motorData.lowerHeadroom < clearThreshold);
     }
 
-    // Apply dwell time
-    const uint32_t stateTimeMs = (nowUs - warningState.stateChangeTimeUs) / 1000;
-    if (stateTimeMs >= dwellMs) {
+    // Apply dwell time using cmpTimeUs for wraparound safety
+    const timeDelta_t stateTimeUs = cmpTimeUs(nowUs, warningState.stateChangeTimeUs);
+    if (stateTimeUs >= dwellMs * 1000) {
         warningState.warningActive = shouldWarn;
     }
 
@@ -259,6 +272,7 @@ void openfpvRenderMotorOutput(char *displayBuff, uint8_t motorIndex)
     // Display per-motor output as percentages in compact format:
     // M1 43 M2 57 / M3 62 M4 48
     // Shows OFF when disarmed or unsupported modes
+    // Max output: "M8 100 M8 100\0" = 15 chars (fits in OSD_ELEMENT_BUFFER_LENGTH = 32)
     
     const uint8_t motorCount = getMotorCount();
     
@@ -282,9 +296,10 @@ void openfpvRenderMotorOutput(char *displayBuff, uint8_t motorIndex)
     }
     
     // Format for quad: "M1 43 M2 57" on first line, "M3 62 M4 48" on second
+    // For hex/octo: adjust to show 2 motors per element instance
     char *ptr = displayBuff;
     
-    // Display 2 motors per line for quads
+    // Display 2 motors per line
     const uint8_t motorsPerLine = 2;
     const uint8_t startMotor = (motorIndex % motorsPerLine) * motorsPerLine;
     
@@ -296,8 +311,15 @@ void openfpvRenderMotorOutput(char *displayBuff, uint8_t motorIndex)
             *ptr++ = ' ';
         }
         
+        // Motor numbering: display 1-8 for motors 0-7, 9+ uses tfp_sprintf
         *ptr++ = 'M';
-        *ptr++ = '1' + motorIdx;
+        if (motorIdx < 9) {
+            *ptr++ = '1' + motorIdx;
+        } else {
+            // For motors 9+, use two digits (rare, but MAX_SUPPORTED_MOTORS = 12)
+            *ptr++ = '1';
+            *ptr++ = '0' + (motorIdx - 9);
+        }
         *ptr++ = ' ';
         
         if (percent >= 0) {
@@ -324,6 +346,7 @@ void openfpvRenderMotorOutput(char *displayBuff, uint8_t motorIndex)
 void openfpvRenderMotorHeadroom(char *displayBuff)
 {
     // Display motor headroom: " H 12/05" or "!H 04/03" with warning
+    // Max output: "!H100/100\0" = 10 chars (fits in OSD_ELEMENT_BUFFER_LENGTH = 32)
     
     uint8_t upperPercent = 0;
     uint8_t lowerPercent = 0;
