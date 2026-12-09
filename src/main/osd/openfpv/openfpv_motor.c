@@ -28,6 +28,7 @@
 #ifdef USE_OSD_OPENFPV
 
 #include "common/maths.h"
+#include "common/printf.h"
 #include "common/time.h"
 
 #include "drivers/time.h"
@@ -248,6 +249,94 @@ void openfpvMotorInit(void)
     
     memset(&warningState, 0, sizeof(warningState));
     warningState.warningActive = false;
+}
+
+// OSD rendering functions - called from osd_elements.c
+// Keep all formatting logic in openfpv module to minimize upstream changes
+
+void openfpvRenderMotorOutput(char *displayBuff, uint8_t motorIndex)
+{
+    // Display per-motor output as percentages in compact format:
+    // M1 43 M2 57 / M3 62 M4 48
+    // Shows OFF when disarmed or unsupported modes
+    
+    const uint8_t motorCount = getMotorCount();
+    
+    if (motorCount == 0 || motorCount > MAX_SUPPORTED_MOTORS) {
+        tfp_sprintf(displayBuff, "----");
+        return;
+    }
+    
+    // Check if any motor has valid percentage
+    bool anyValid = false;
+    for (uint8_t i = 0; i < motorCount; i++) {
+        if (openfpvMotorGetPercentage(i) >= 0) {
+            anyValid = true;
+            break;
+        }
+    }
+    
+    if (!anyValid) {
+        tfp_sprintf(displayBuff, "OFF");
+        return;
+    }
+    
+    // Format for quad: "M1 43 M2 57" on first line, "M3 62 M4 48" on second
+    char *ptr = displayBuff;
+    
+    // Display 2 motors per line for quads
+    const uint8_t motorsPerLine = 2;
+    const uint8_t startMotor = (motorIndex % motorsPerLine) * motorsPerLine;
+    
+    for (uint8_t i = 0; i < motorsPerLine && (startMotor + i) < motorCount; i++) {
+        const uint8_t motorIdx = startMotor + i;
+        const int8_t percent = openfpvMotorGetPercentage(motorIdx);
+        
+        if (i > 0) {
+            *ptr++ = ' ';
+        }
+        
+        *ptr++ = 'M';
+        *ptr++ = '1' + motorIdx;
+        *ptr++ = ' ';
+        
+        if (percent >= 0) {
+            if (percent >= 100) {
+                *ptr++ = '1';
+                *ptr++ = '0';
+                *ptr++ = '0';
+            } else if (percent >= 10) {
+                *ptr++ = '0' + (percent / 10);
+                *ptr++ = '0' + (percent % 10);
+            } else {
+                *ptr++ = ' ';
+                *ptr++ = '0' + percent;
+            }
+        } else {
+            *ptr++ = '-';
+            *ptr++ = '-';
+        }
+    }
+    
+    *ptr = '\0';
+}
+
+void openfpvRenderMotorHeadroom(char *displayBuff)
+{
+    // Display motor headroom: " H 12/05" or "!H 04/03" with warning
+    
+    uint8_t upperPercent = 0;
+    uint8_t lowerPercent = 0;
+    
+    if (!openfpvMotorGetHeadroom(&upperPercent, &lowerPercent)) {
+        tfp_sprintf(displayBuff, "H --/--");
+        return;
+    }
+    
+    const bool warning = openfpvMotorHeadroomWarning();
+    const char warnChar = warning ? '!' : ' ';
+    
+    tfp_sprintf(displayBuff, "%cH%2u/%2u", warnChar, upperPercent, lowerPercent);
 }
 
 #endif // USE_OSD_OPENFPV

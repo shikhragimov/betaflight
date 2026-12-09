@@ -59,4 +59,9 @@ void openfpvMotorUpdate(void);
 // Initialize module
 void openfpvMotorInit(void);
 
+// OSD element rendering functions (called from osd_elements.c)
+// These format motor data into displayBuff according to OSD layout
+void openfpvRenderMotorOutput(char *displayBuff, uint8_t motorIndex);
+void openfpvRenderMotorHeadroom(char *displayBuff);
+
 #endif // USE_OSD_OPENFPV
