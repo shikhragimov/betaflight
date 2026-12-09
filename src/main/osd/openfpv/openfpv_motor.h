@@ -60,8 +60,9 @@ void openfpvMotorUpdate(void);
 void openfpvMotorInit(void);
 
 // OSD element rendering functions (called from osd_elements.c)
-// These format motor data into displayBuff according to OSD layout
-void openfpvRenderMotorOutput(char *displayBuff, uint8_t motorIndex);
+// Follows Betaflight OSD_ESC_RPM pattern: wrapper manages static counter
+uint8_t openfpvMotorGetRowCount(void);
+void openfpvRenderMotorOutput(char *displayBuff, uint8_t row);
 void openfpvRenderMotorHeadroom(char *displayBuff);
 
 #endif // USE_OSD_OPENFPV

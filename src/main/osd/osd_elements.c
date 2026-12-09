@@ -1765,10 +1765,21 @@ static void osdElementMotorDiagnostics(osdElementParms_t *element)
 #ifdef USE_OSD_OPENFPV
 #include "osd/openfpv/openfpv_motor.h"
 
-// Thin wrappers - all rendering logic in openfpv/openfpv_motor.c
+// Follows Betaflight OSD_ESC_RPM pattern: static counter, multi-row rendering
 static void osdElementMotorOutput(osdElementParms_t *element)
 {
-    openfpvRenderMotorOutput(element->buff, element->item);
+    static uint8_t row = 0;
+    
+    // Render current row
+    openfpvRenderMotorOutput(element->buff, row);
+    element->elemOffsetY = row;
+    
+    // Move to next row
+    if (++row >= openfpvMotorGetRowCount()) {
+        row = 0;  // Done with all rows, reset for next frame
+    } else {
+        element->rendered = false;  // Call me again for next row
+    }
 }
 
 static void osdElementMotorHeadroom(osdElementParms_t *element)

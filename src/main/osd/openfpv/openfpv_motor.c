@@ -279,9 +279,20 @@ void openfpvMotorInit(void)
 }
 
 // OSD rendering functions - called from osd_elements.c
-// Keep all formatting logic in openfpv module to minimize upstream changes
+// Follows Betaflight OSD_ESC_RPM pattern: wrapper manages static counter
 
-void openfpvRenderMotorOutput(char *displayBuff, uint8_t motorIndex)
+uint8_t openfpvMotorGetRowCount(void)
+{
+    const uint8_t motorCount = getMotorCount();
+    if (motorCount == 0) {
+        return 1;  // At least one row for status message
+    }
+    
+    // 2 motors per row
+    return (motorCount + 1) / 2;
+}
+
+void openfpvRenderMotorOutput(char *displayBuff, uint8_t row)
 {
     // Display per-motor output as percentages in compact format:
     // M1 43 M2 57 / M3 62 M4 48
@@ -305,19 +316,27 @@ void openfpvRenderMotorOutput(char *displayBuff, uint8_t motorIndex)
     }
     
     if (!anyValid) {
-        tfp_sprintf(displayBuff, "OFF");
+        if (row == 0) {
+            tfp_sprintf(displayBuff, "OFF");
+        } else {
+            tfp_sprintf(displayBuff, "");
+        }
         return;
     }
     
-    // Format for quad: "M1 43 M2 57" on first line, "M3 62 M4 48" on second
-    // For hex/octo: adjust to show 2 motors per element instance
+    // Display 2 motors per row
+    const uint8_t motorsPerRow = 2;
+    const uint8_t startMotor = row * motorsPerRow;
+    
+    // If this row is beyond available motors, return empty
+    if (startMotor >= motorCount) {
+        tfp_sprintf(displayBuff, "");
+        return;
+    }
+    
     char *ptr = displayBuff;
     
-    // Display 2 motors per line
-    const uint8_t motorsPerLine = 2;
-    const uint8_t startMotor = (motorIndex % motorsPerLine) * motorsPerLine;
-    
-    for (uint8_t i = 0; i < motorsPerLine && (startMotor + i) < motorCount; i++) {
+    for (uint8_t i = 0; i < motorsPerRow && (startMotor + i) < motorCount; i++) {
         const uint8_t motorIdx = startMotor + i;
         const int8_t percent = openfpvMotorGetPercentage(motorIdx);
         
