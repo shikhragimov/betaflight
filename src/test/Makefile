@@ -532,6 +532,20 @@ osd_unittest_DEFINES := \
 		USE_RTC_TIME= \
 		USE_ADC_INTERNAL=
 
+openfpv_motor_unittest_SRC := \
+		$(USER_DIR)/osd/openfpv/openfpv_motor.c \
+		$(USER_DIR)/common/maths.c \
+		$(USER_DIR)/common/printf.c \
+		$(USER_DIR)/common/time.c \
+		$(USER_DIR)/common/typeconversion.c \
+		$(USER_DIR)/fc/runtime_config.c \
+		$(USER_DIR)/pg/pg.c
+
+openfpv_motor_unittest_DEFINES := \
+		USE_OSD_OPENFPV= \
+		USE_OSD= \
+		USE_DSHOT_3D=
+
 link_quality_unittest_SRC := \
 		$(USER_DIR)/osd/osd.c \
 		$(USER_DIR)/osd/osd_elements.c \

@@ -243,6 +243,11 @@ typedef enum {
     OSD_AIRSPEED,
 #endif
 
+#ifdef USE_OSD_OPENFPV
+    OSD_MOTOR_OUTPUT,           // Per-motor output percentage
+    OSD_MOTOR_HEADROOM,         // Motor headroom (upper/lower)
+#endif
+
     OSD_ITEM_COUNT // MUST BE LAST
 } osd_items_e;
 
