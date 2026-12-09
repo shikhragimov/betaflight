@@ -99,35 +99,38 @@ STATIC_UNIT_TESTED bool isMotorModeSupported(void)
 }
 
 // Calculate motor percentage from raw motor value
+// Uses integer math to avoid float operations
 // Returns -1 if invalid/disabled
-STATIC_UNIT_TESTED int8_t calculateMotorPercentage(float motorValue, float outputLow, float outputHigh)
+STATIC_UNIT_TESTED int8_t calculateMotorPercentage(uint16_t motorValue, uint16_t outputLow, uint16_t outputHigh)
 {
     // Validate endpoints
-    if (outputLow >= outputHigh || outputHigh <= 0.0f) {
+    if (outputLow >= outputHigh || outputHigh == 0) {
         return -1;
     }
 
-    // Check for invalid motor value (NaN, Inf)
-    if (!isfinite(motorValue)) {
-        return -1;
+    // Clamp motor value to valid range
+    if (motorValue < outputLow) {
+        return 0;
+    }
+    if (motorValue > outputHigh) {
+        return 100;
     }
 
-    // Normalize to 0-100 range
-    const float range = outputHigh - outputLow;
-    if (range <= 0.0f) {
-        return -1;
+    // Integer math: (motorValue - outputLow) * 100 / (outputHigh - outputLow)
+    // Cast to int32_t to prevent overflow during multiplication
+    const int32_t range = (int32_t)(outputHigh - outputLow);
+    const int32_t value = (int32_t)(motorValue - outputLow);
+    const int32_t normalized = (value * 100) / range;
+
+    // Result should be 0-100 by construction, but clamp for safety
+    if (normalized < 0) {
+        return 0;
+    }
+    if (normalized > 100) {
+        return 100;
     }
 
-    const float normalized = (motorValue - outputLow) / range;
-    
-    // Check for NaN/Inf after division (defense-in-depth)
-    if (!isfinite(normalized)) {
-        return -1;
-    }
-
-    const int8_t percent = (int8_t)constrainf(normalized * 100.0f, 0.0f, 100.0f);
-
-    return percent;
+    return (int8_t)normalized;
 }
 
 void openfpvMotorUpdate(void)
@@ -144,9 +147,9 @@ void openfpvMotorUpdate(void)
     }
 
     // Get protocol-specific endpoints
-    // These are dynamic and account for DShot, PWM, output limits, etc.
-    const float outputLow = getMotorOutputLow();
-    const float outputHigh = getMotorOutputHigh();
+    // These return float but we convert to uint16_t for integer math
+    const uint16_t outputLow = (uint16_t)getMotorOutputLow();
+    const uint16_t outputHigh = (uint16_t)getMotorOutputHigh();
 
     // Validate endpoints - redundant check removed, done in calculateMotorPercentage
     // but keep for defense-in-depth since this is read-only display code
@@ -165,7 +168,7 @@ void openfpvMotorUpdate(void)
     bool allValid = true;
 
     for (uint8_t i = 0; i < motorCount; i++) {
-        const int8_t percent = calculateMotorPercentage(motor[i], outputLow, outputHigh);
+        const int8_t percent = calculateMotorPercentage((uint16_t)motor[i], outputLow, outputHigh);
         
         if (percent < 0) {
             allValid = false;
@@ -278,12 +281,12 @@ void openfpvMotorInit(void)
 // OSD rendering functions - called from osd_elements.c
 // Keep all formatting logic in openfpv module to minimize upstream changes
 
-void openfpvRenderMotorOutput(char *displayBuff, uint8_t motorPairIndex)
+void openfpvRenderMotorOutput(char *displayBuff, uint8_t motorIndex)
 {
     // Display per-motor output as percentages in compact format:
     // M1 43 M2 57 / M3 62 M4 48
     // Shows OFF when disarmed or unsupported modes
-    // Max output: "M12100 M12100\0" = 16 chars (fits in OSD_ELEMENT_BUFFER_LENGTH = 32)
+    // Max output: "M8 100 M8 100\0" = 15 chars (fits in OSD_ELEMENT_BUFFER_LENGTH = 32)
     
     const uint8_t motorCount = getMotorCount();
     
@@ -306,22 +309,15 @@ void openfpvRenderMotorOutput(char *displayBuff, uint8_t motorPairIndex)
         return;
     }
     
-    // Display 2 motors per element instance
-    // User places element, we show motors based on element vertical offset
-    // motorPairIndex: 0=motors 0-1, 1=motors 2-3, 2=motors 4-5, etc.
+    // Format for quad: "M1 43 M2 57" on first line, "M3 62 M4 48" on second
+    // For hex/octo: adjust to show 2 motors per element instance
     char *ptr = displayBuff;
     
-    const uint8_t motorsPerPair = 2;
-    // Use elemOffsetY from caller to allow multiple instances showing different motor pairs
-    const uint8_t startMotor = motorPairIndex * motorsPerPair;
+    // Display 2 motors per line
+    const uint8_t motorsPerLine = 2;
+    const uint8_t startMotor = (motorIndex % motorsPerLine) * motorsPerLine;
     
-    // If this motor pair is beyond available motors, show nothing
-    if (startMotor >= motorCount) {
-        tfp_sprintf(displayBuff, "");
-        return;
-    }
-    
-    for (uint8_t i = 0; i < motorsPerPair && (startMotor + i) < motorCount; i++) {
+    for (uint8_t i = 0; i < motorsPerLine && (startMotor + i) < motorCount; i++) {
         const uint8_t motorIdx = startMotor + i;
         const int8_t percent = openfpvMotorGetPercentage(motorIdx);
         
@@ -329,12 +325,12 @@ void openfpvRenderMotorOutput(char *displayBuff, uint8_t motorPairIndex)
             *ptr++ = ' ';
         }
         
-        // Motor numbering: display 1-12 for motors 0-11 (1-indexed for user display)
+        // Motor numbering: display 1-8 for motors 0-7, 9+ uses tfp_sprintf
         *ptr++ = 'M';
         if (motorIdx < 9) {
             *ptr++ = '1' + motorIdx;
         } else {
-            // For motors 9-11 (displayed as 10-12), use two digits
+            // For motors 9+, use two digits (rare, but MAX_SUPPORTED_MOTORS = 12)
             *ptr++ = '1';
             *ptr++ = '0' + (motorIdx - 9);
         }

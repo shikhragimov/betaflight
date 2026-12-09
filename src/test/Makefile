@@ -1390,7 +1390,7 @@ $(info CC version: $(shell $(CC) --version))
 $(info CXX version: $(shell $(CXX) --version))
 
 USE_PTHREAD = YES
-USE_COVERAGE = YES
+# USE_COVERAGE = YES  # Disabled: clang-18 coverage requires libclang_rt.profile which may not be installed
 ifeq ($(OSFAMILY), macosx)
 	USE_PTHREAD =
 endif
@@ -1409,7 +1409,8 @@ C_FLAGS = $(COMMON_FLAGS) \
 
 # Flags passed to the C++ compiler.
 CXX_FLAGS = $(COMMON_FLAGS) \
-	-std=gnu++14
+	-std=gnu++14 \
+	-stdlib=libc++
 
 # Compiler flags for coverage instrumentation
 ifdef USE_COVERAGE

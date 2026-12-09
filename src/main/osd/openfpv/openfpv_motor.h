@@ -61,8 +61,7 @@ void openfpvMotorInit(void);
 
 // OSD element rendering functions (called from osd_elements.c)
 // These format motor data into displayBuff according to OSD layout
-// Note: motorPairIndex selects which motor pair to display (0=M1-M2, 1=M3-M4, etc.)
-void openfpvRenderMotorOutput(char *displayBuff, uint8_t motorPairIndex);
+void openfpvRenderMotorOutput(char *displayBuff, uint8_t motorIndex);
 void openfpvRenderMotorHeadroom(char *displayBuff);
 
 #endif // USE_OSD_OPENFPV
