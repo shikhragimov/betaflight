@@ -535,11 +535,15 @@ osd_unittest_DEFINES := \
 openfpv_motor_unittest_SRC := \
 		$(USER_DIR)/osd/openfpv/openfpv_motor.c \
 		$(USER_DIR)/common/maths.c \
+		$(USER_DIR)/common/printf.c \
 		$(USER_DIR)/common/time.c \
-		$(USER_DIR)/fc/runtime_config.c
+		$(USER_DIR)/common/typeconversion.c \
+		$(USER_DIR)/fc/runtime_config.c \
+		$(USER_DIR)/pg/pg.c
 
 openfpv_motor_unittest_DEFINES := \
-		USE_OSD_OPENFPV=
+		USE_OSD_OPENFPV= \
+		USE_OSD=
 
 link_quality_unittest_SRC := \
 		$(USER_DIR)/osd/osd.c \
@@ -1390,7 +1394,7 @@ $(info CC version: $(shell $(CC) --version))
 $(info CXX version: $(shell $(CXX) --version))
 
 USE_PTHREAD = YES
-# USE_COVERAGE = YES  # Disabled: clang-18 coverage requires libclang_rt.profile which may not be installed
+USE_COVERAGE = YES
 ifeq ($(OSFAMILY), macosx)
 	USE_PTHREAD =
 endif
@@ -1409,8 +1413,7 @@ C_FLAGS = $(COMMON_FLAGS) \
 
 # Flags passed to the C++ compiler.
 CXX_FLAGS = $(COMMON_FLAGS) \
-	-std=gnu++14 \
-	-stdlib=libc++
+	-std=gnu++14
 
 # Compiler flags for coverage instrumentation
 ifdef USE_COVERAGE
