@@ -288,6 +288,7 @@ COMMON_SRC = \
             osd/osd_elements.c \
             osd/osd_nav_map.c \
             osd/osd_warnings.c \
+            osd/openfpv/openfpv_motor.c \
             sensors/barometer.c \
             sensors/pitot.c \
             drivers/pitot/pitot_ms4525.c \

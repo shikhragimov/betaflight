@@ -1762,6 +1762,32 @@ static void osdElementMotorDiagnostics(osdElementParms_t *element)
     element->buff[i] = '\0';
 }
 
+#ifdef USE_OSD_OPENFPV
+#include "osd/openfpv/openfpv_motor.h"
+
+// Follows Betaflight OSD_ESC_RPM pattern: static counter, multi-row rendering
+static void osdElementMotorOutput(osdElementParms_t *element)
+{
+    static uint8_t row = 0;
+    
+    // Render current row
+    openfpvRenderMotorOutput(element->buff, row);
+    element->elemOffsetY = row;
+    
+    // Move to next row
+    if (++row >= openfpvMotorGetRowCount()) {
+        row = 0;  // Done with all rows, reset for next frame
+    } else {
+        element->rendered = false;  // Call me again for next row
+    }
+}
+
+static void osdElementMotorHeadroom(osdElementParms_t *element)
+{
+    openfpvRenderMotorHeadroom(element->buff);
+}
+#endif // USE_OSD_OPENFPV
+
 static void osdElementNumericalHeading(osdElementParms_t *element)
 {
     const int heading = DECIDEGREES_TO_DEGREES(attitude.values.yaw);
@@ -2159,6 +2185,10 @@ static const uint8_t osdElementDisplayOrder[] = {
     OSD_LOG_STATUS,
 #endif
     OSD_MOTOR_DIAG,
+#ifdef USE_OSD_OPENFPV
+    OSD_MOTOR_OUTPUT,
+    OSD_MOTOR_HEADROOM,
+#endif
 #ifdef USE_ACC
     OSD_FLIP_ARROW,
 #endif
@@ -2390,6 +2420,10 @@ const osdElementDrawFn osdElementDrawFunction[OSD_ITEM_COUNT] = {
 #endif
 #ifdef USE_PITOT
     [OSD_AIRSPEED]                = osdElementAirspeed,
+#endif
+#ifdef USE_OSD_OPENFPV
+    [OSD_MOTOR_OUTPUT]            = osdElementMotorOutput,
+    [OSD_MOTOR_HEADROOM]          = osdElementMotorHeadroom,
 #endif
 };
 

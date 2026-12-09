@@ -167,6 +167,10 @@ const OSD_Entry menuOsdActiveElemsEntries[] =
 #endif
     {"G-FORCE",            OME_VISIBLE | DYNAMIC, NULL, &osdConfig_item_pos[OSD_G_FORCE]},
     {"MOTOR DIAGNOSTIC",   OME_VISIBLE | DYNAMIC, NULL, &osdConfig_item_pos[OSD_MOTOR_DIAG]},
+#ifdef USE_OSD_OPENFPV
+    {"MOTOR OUTPUT",       OME_VISIBLE | DYNAMIC, NULL, &osdConfig_item_pos[OSD_MOTOR_OUTPUT]},
+    {"MOTOR HEADROOM",     OME_VISIBLE | DYNAMIC, NULL, &osdConfig_item_pos[OSD_MOTOR_HEADROOM]},
+#endif
 #ifdef USE_BLACKBOX
     {"LOG STATUS",         OME_VISIBLE | DYNAMIC, NULL, &osdConfig_item_pos[OSD_LOG_STATUS]},
 #endif

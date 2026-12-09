@@ -85,6 +85,9 @@
 #include "osd/osd.h"
 #include "osd/osd_elements.h"
 #include "osd/osd_warnings.h"
+#ifdef USE_OSD_OPENFPV
+#include "osd/openfpv/openfpv_motor.h"
+#endif
 
 #include "pg/motor.h"
 #include "pg/pg.h"
@@ -614,6 +617,10 @@ void osdInit(displayPort_t *osdDisplayPortToUse, osdDisplayPortDevice_e displayP
             }
         }
     }
+
+#ifdef USE_OSD_OPENFPV
+    openfpvMotorInit();
+#endif
 }
 
 #ifdef USE_GPS_LAP_TIMER
@@ -1531,6 +1538,11 @@ void osdUpdate(timeUs_t currentTimeUs)
             osdState = OSD_STATE_TRANSFER;
             break;
         }
+
+#ifdef USE_OSD_OPENFPV
+        // Update OpenFPV motor data snapshot at OSD rate
+        openfpvMotorUpdate();
+#endif
 
         // Hide OSD when OSDSW mode is active
         if (IS_RC_MODE_ACTIVE(BOXOSD)) {
